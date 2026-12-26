@@ -267,6 +267,42 @@ object SceneMeshes {
                 chaseDist = 14.5f; chaseHeight = 4.2f; cockpitY = 0.68f; cockpitZ = -1.25f; groundY = 1.72f
             }
 
+            AircraftCategory.TRAINER -> {
+                // T-6 Texan II Advanced Turboprop Trainer (Low wing, tandem bubble canopy, bright orange/white livery)
+                body.taperedCylinderZ(0f, 0f, -3.8f, -2.0f, 0.24f, 0.24f, 0.62f, 0.66f, 12, ar, ag, ab)
+                body.taperedCylinderZ(0f, 0.04f, -2.0f, 1.8f, 0.62f, 0.66f, 0.56f, 0.60f, 12, pr, pg, pb)
+                body.taperedCylinderZ(0f, 0.10f, 1.8f, 5.2f, 0.56f, 0.58f, 0.16f, 0.24f, 12, ar, ag, ab)
+                // Spinner cone
+                body.taperedCylinderZ(0f, 0f, -4.45f, -3.8f, 0.04f, 0.04f, 0.23f, 0.23f, 10, sr, sg, sb)
+                // Tandem bubble canopy glass
+                body.taperedCylinderZ(0f, 0.62f, -1.6f, 1.4f, 0.44f, 0.42f, 0.36f, 0.32f, 10, glassR, glassG, glassB, 0.90f)
+                // Low tapered training wings
+                body.wingHalf(-1f, 0.45f, -0.25f, -1.1f, 0.6f, 5.2f, 0.08f, -0.45f, 0.45f, 0.22f, 0.10f, pr, pg, pb)
+                body.wingHalf(1f, 0.45f, -0.25f, -1.1f, 0.6f, 5.2f, 0.08f, -0.45f, 0.45f, 0.22f, 0.10f, pr, pg, pb)
+                body.box(-4.2f, 0.05f, 0.0f, 1.6f, 0.14f, 0.95f, ar, ag, ab)
+                body.box(4.2f, 0.05f, 0.0f, 1.6f, 0.14f, 0.95f, ar, ag, ab)
+                // Tail
+                body.wingHalf(-1f, 0.15f, 0.25f, 4.0f, 5.0f, 2.1f, 0.28f, 4.3f, 5.1f, 0.10f, 0.06f, sr, sg, sb)
+                body.wingHalf(1f, 0.15f, 0.25f, 4.0f, 5.0f, 2.1f, 0.28f, 4.3f, 5.1f, 0.10f, 0.06f, sr, sg, sb)
+                body.box(0f, 1.25f, 4.55f, 0.12f, 2.1f, 1.15f, ar, ag, ab)
+                // Flaps
+                flapL.box(-2.1f, -0.24f, 0.62f, 2.2f, 0.08f, 0.34f, sr, sg, sb)
+                flapR.box(2.1f, -0.24f, 0.62f, 2.2f, 0.08f, 0.34f, sr, sg, sb)
+                // Gear
+                gear.box(0f, -0.95f, -2.6f, 0.12f, 1.0f, 0.12f, darkR, darkG, darkB)
+                gear.box(0f, -1.45f, -2.6f, 0.24f, 0.44f, 0.44f, 0.09f, 0.10f, 0.12f)
+                gear.box(-1.5f, -0.92f, 0.1f, 0.13f, 0.95f, 0.13f, darkR, darkG, darkB)
+                gear.box(1.5f, -0.92f, 0.1f, 0.13f, 0.95f, 0.13f, darkR, darkG, darkB)
+                gear.box(-1.5f, -1.42f, 0.1f, 0.24f, 0.48f, 0.48f, 0.09f, 0.10f, 0.12f)
+                gear.box(1.5f, -1.42f, 0.1f, 0.24f, 0.48f, 0.48f, 0.09f, 0.10f, 0.12f)
+                // Nav lights
+                nav.box(-5.3f, 0.12f, 0.0f, 0.28f, 0.22f, 0.28f, 1f, 0.15f, 0.15f)
+                nav.box(5.3f, 0.12f, 0.0f, 0.28f, 0.22f, 0.28f, 0.1f, 1f, 0.25f)
+                nav.box(0f, 2.38f, 4.7f, 0.22f, 0.22f, 0.22f, 1f, 0.15f, 0.15f)
+                propPositions.add(Triple(0f, 0f, -4.52f))
+                chaseDist = 15.8f; chaseHeight = 4.4f; cockpitY = 0.78f; cockpitZ = -1.0f; groundY = 1.72f
+            }
+
             AircraftCategory.PASSENGER -> {
                 // ATR 72-600 Regional Twin Turboprop (High wing, T-tail, dual wing props)
                 body.taperedCylinderZ(0f, 0f, -7.8f, -5.8f, 0.35f, 0.32f, 1.25f, 1.28f, 12, pr, pg, pb)
@@ -547,10 +583,53 @@ object SceneMeshes {
         solid.box(tx, 79f, tz, 34f, 3f, 34f, 0.18f, 0.22f, 0.28f)
         amberLights.box(tx, 84f, tz, 3.2f, 3.2f, 3.2f, 1f, 0.35f, 0.12f)
 
-        // Hangars
+        // Hangars with curved-style upper ridge roofs
         for (hz in listOf(420f, 560f)) {
             solid.box(hw + 260f, 14f, hz, 85f, 28f, 96f, 0.56f, 0.60f, 0.66f)
-            solid.box(hw + 260f, 29f, hz, 90f, 3f, 100f, 0.24f, 0.30f, 0.38f)
+            solid.box(hw + 260f, 29f, hz, 90f, 4f, 100f, 0.24f, 0.30f, 0.38f)
+            solid.box(hw + 260f, 33f, hz, 54f, 4f, 100f, 0.30f, 0.37f, 0.46f)
+            // Hangar open dark door frame
+            solid.box(hw + 216f, 10f, hz, 2f, 20f, 70f, 0.12f, 0.15f, 0.20f)
+        }
+
+        // Airport Ground Support Vehicles (Pushback tug, fuel tanker truck, baggage tractor + luggage carts)
+        val apronBaseX = hw + 175f
+        for (vz in listOf(-140f, 50f, 220f)) {
+            // Fuel tanker truck (white cab + cylindrical tank + yellow safety band)
+            solid.box(apronBaseX, 2.2f, vz, 3.6f, 3.2f, 5.2f, 0.94f, 0.95f, 0.98f)
+            solid.taperedCylinderZ(apronBaseX, 3.4f, vz + 2.8f, vz + 12.2f, 1.85f, 1.85f, 1.85f, 1.85f, 10, 0.88f, 0.90f, 0.94f)
+            solid.box(apronBaseX, 3.4f, vz + 7.5f, 3.85f, 0.45f, 8.6f, 1.0f, 0.72f, 0.10f)
+            solid.box(apronBaseX - 1.5f, 0.9f, vz + 1.0f, 0.8f, 1.6f, 1.6f, 0.1f, 0.1f, 0.12f)
+            solid.box(apronBaseX + 1.5f, 0.9f, vz + 1.0f, 0.8f, 1.6f, 1.6f, 0.1f, 0.1f, 0.12f)
+            amberLights.box(apronBaseX, 4.4f, vz + 0.5f, 0.7f, 0.6f, 0.7f, 1f, 0.75f, 0.15f)
+
+            // Pushback tug tractor
+            solid.box(apronBaseX - 18f, 1.5f, vz + 16f, 3.4f, 2.2f, 5.6f, 0.96f, 0.74f, 0.16f)
+            solid.box(apronBaseX - 18f, 2.8f, vz + 15.2f, 2.6f, 1.4f, 2.8f, 0.18f, 0.24f, 0.34f)
+        }
+
+        // Baggage Cart Train + Colorful 3D Suitcases / Luggage stacks near jetbridges
+        for (bz in listOf(-85f, 108f)) {
+            val bx = hw + 215f
+            // Tractor cab
+            solid.box(bx, 1.4f, bz, 2.4f, 2.0f, 3.8f, 0.22f, 0.52f, 0.86f)
+            // Two linked luggage trailers stacked with suitcases
+            for (cIdx in 1..2) {
+                val cz = bz + cIdx * 5.8f
+                solid.box(bx, 0.75f, cz, 2.6f, 0.55f, 4.4f, 0.34f, 0.36f, 0.40f)
+                solid.box(bx - 0.5f, 1.5f, cz - 0.8f, 1.1f, 0.95f, 1.3f, 0.86f, 0.22f, 0.20f) // Red suitcase
+                solid.box(bx + 0.5f, 1.4f, cz - 0.6f, 0.95f, 0.85f, 1.2f, 0.18f, 0.48f, 0.88f) // Blue suitcase
+                solid.box(bx - 0.2f, 1.45f, cz + 0.9f, 1.2f, 0.88f, 1.1f, 0.95f, 0.68f, 0.16f) // Amber suitcase
+                solid.box(bx + 0.3f, 2.25f, cz - 0.4f, 0.85f, 0.68f, 1.0f, 0.18f, 0.68f, 0.45f) // Green carry-on
+            }
+        }
+
+        // Two Static Parked Airliners at neighboring jetbridges
+        for (pz in listOf(-190f, 190f)) {
+            val px = hw + 204f
+            solid.taperedCylinderZ(px, 3.2f, pz - 11f, pz + 11f, 1.4f, 1.45f, 1.35f, 1.4f, 10, 0.92f, 0.95f, 0.98f)
+            solid.box(px, 2.8f, pz, 24f, 0.45f, 4.2f, 0.88f, 0.91f, 0.95f)
+            solid.box(px, 5.4f, pz + 9.2f, 0.45f, 4.2f, 2.8f, 0.10f, 0.48f, 0.84f)
         }
 
         // Distant City Skyline (if enabled for this airport)
@@ -646,17 +725,47 @@ object SceneMeshes {
     fun buildCockpitFrame(): GlMesh {
         val mb = MeshBuilder()
         val darkR = 0.08f; val darkG = 0.11f; val darkB = 0.15f
+        val trimR = 0.14f; val trimG = 0.18f; val trimB = 0.24f
         // Anti-glare dashboard coaming below windshield
-        mb.box(0f, -0.52f, -1.25f, 2.4f, 0.34f, 0.70f, darkR, darkG, darkB)
+        mb.box(0f, -0.52f, -1.25f, 2.5f, 0.36f, 0.72f, darkR, darkG, darkB)
+        // Central avionics pedestal (supports throttle quadrant)
+        mb.box(0f, -0.78f, -0.82f, 0.54f, 0.40f, 0.68f, trimR, trimG, trimB)
+        // Dual passenger / pilot seat side headrests framing periphery
+        mb.box(-0.78f, -0.25f, 0.12f, 0.36f, 0.68f, 0.16f, 0.15f, 0.19f, 0.26f)
+        mb.box(0.78f, -0.25f, 0.12f, 0.36f, 0.68f, 0.16f, 0.15f, 0.19f, 0.26f)
         // Left & right canopy pillars
-        mb.box(-0.98f, 0.12f, -1.15f, 0.10f, 1.15f, 0.14f, darkR * 1.4f, darkG * 1.4f, darkB * 1.4f)
-        mb.box(0.98f, 0.12f, -1.15f, 0.10f, 1.15f, 0.14f, darkR * 1.4f, darkG * 1.4f, darkB * 1.4f)
-        // Center windshield mullion (subtle)
-        mb.box(0f, 0.22f, -1.18f, 0.055f, 0.98f, 0.08f, darkR * 1.3f, darkG * 1.3f, darkB * 1.3f)
-        // Overhead eyebrow bar
-        mb.box(0f, 0.68f, -1.10f, 2.25f, 0.18f, 0.32f, darkR, darkG, darkB)
+        mb.box(-0.98f, 0.12f, -1.15f, 0.10f, 1.15f, 0.14f, trimR, trimG, trimB)
+        mb.box(0.98f, 0.12f, -1.15f, 0.10f, 1.15f, 0.14f, trimR, trimG, trimB)
+        // Center windshield mullion
+        mb.box(0f, 0.22f, -1.18f, 0.055f, 0.98f, 0.08f, trimR, trimG, trimB)
+        // Overhead eyebrow panel & HUD combiner glass tint
+        mb.box(0f, 0.68f, -1.10f, 2.25f, 0.18f, 0.34f, darkR, darkG, darkB)
+        mb.box(0f, 0.18f, -0.92f, 0.42f, 0.24f, 0.015f, 0.16f, 0.85f, 0.65f, 0.16f)
         return mb.build()
     }
+
+    fun buildThrottleLeverMesh(): GlMesh = MeshBuilder().apply {
+        box(-0.07f, 0.10f, 0f, 0.025f, 0.20f, 0.025f, 0.72f, 0.76f, 0.82f)
+        box(0.07f, 0.10f, 0f, 0.025f, 0.20f, 0.025f, 0.72f, 0.76f, 0.82f)
+        box(0f, 0.21f, 0f, 0.22f, 0.045f, 0.055f, 0.16f, 0.18f, 0.22f)
+    }.build()
+
+    fun buildTowerRadarMesh(): GlMesh = MeshBuilder().apply {
+        box(0f, 0f, 0f, 16f, 2.4f, 2.2f, 0.92f, 0.94f, 0.98f)
+        box(0f, 1.8f, 0f, 4.0f, 1.6f, 1.8f, 1.0f, 0.32f, 0.16f)
+    }.build()
+
+    fun buildFollowMeVanMesh(): GlMesh = MeshBuilder().apply {
+        box(0f, 1.4f, 0f, 2.6f, 2.0f, 4.8f, 0.98f, 0.76f, 0.14f)
+        box(0f, 2.2f, -0.4f, 2.3f, 0.85f, 2.0f, 0.16f, 0.22f, 0.30f)
+        box(0f, 2.95f, 0f, 1.1f, 0.45f, 0.5f, 1f, 0.55f, 0.05f)
+    }.build()
+
+    fun buildWindsockMesh(): GlMesh = MeshBuilder().apply {
+        box(0f, 0f, 0.9f, 0.95f, 0.95f, 1.8f, 1.0f, 0.38f, 0.10f)
+        box(0f, 0f, 2.5f, 0.78f, 0.78f, 1.4f, 0.96f, 0.96f, 0.98f)
+        box(0f, 0f, 3.7f, 0.58f, 0.58f, 1.1f, 1.0f, 0.38f, 0.10f)
+    }.build()
 
     fun buildYokeMesh(): GlMesh {
         val mb = MeshBuilder()

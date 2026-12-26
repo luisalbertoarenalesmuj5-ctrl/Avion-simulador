@@ -29,7 +29,8 @@ class FlightRenderer(
     initialTimeOfDay: TimeOfDay,
     private val audioEngine: FlightAudioEngine,
     private val onTelemetryUpdate: (FlightTelemetry) -> Unit,
-    private val onFlightCompleted: (FlightSummary) -> Unit
+    private val onFlightCompleted: (FlightSummary) -> Unit,
+    private val customAircraftMesh: GlMesh? = null
 ) : GLSurfaceView.Renderer {
 
     private val physics = FlightPhysicsEngine(
@@ -70,7 +71,11 @@ class FlightRenderer(
     private var cloudMesh: GlMesh? = null
     private var ringMesh: GlMesh? = null
     private var cockpitFrame: GlMesh? = null
+    private var throttleLeverMesh: GlMesh? = null
     private var yokeMesh: GlMesh? = null
+    private var towerRadarMesh: GlMesh? = null
+    private var followMeVanMesh: GlMesh? = null
+    private var windsockMesh: GlMesh? = null
     private var unitCube: GlMesh? = null
     private var skyDome: GlMesh? = null
     private var rainMesh: GlMesh? = null
@@ -139,7 +144,11 @@ class FlightRenderer(
         cloudMesh = SceneMeshes.buildCloudCluster()
         ringMesh = SceneMeshes.buildWaypointRing()
         cockpitFrame = SceneMeshes.buildCockpitFrame()
+        throttleLeverMesh = SceneMeshes.buildThrottleLeverMesh()
         yokeMesh = SceneMeshes.buildYokeMesh()
+        towerRadarMesh = SceneMeshes.buildTowerRadarMesh()
+        followMeVanMesh = SceneMeshes.buildFollowMeVanMesh()
+        windsockMesh = SceneMeshes.buildWindsockMesh()
         unitCube = SceneMeshes.buildUnitCube()
         skyDome = SceneMeshes.buildSkyDome()
         rainMesh = SceneMeshes.buildRainStreaks()
@@ -353,41 +362,48 @@ class FlightRenderer(
 
             // Dynamic PAPI lights (4 lights left of runway threshold turning red/white by glideslope)
             drawPapiLights(tele.papiRatio, ::drawMesh)
+
+            // Animated airport ground props (radar dish, windsock + pole, patrolling follow-me van)
+            drawAirportAnimatedProps(::drawMesh)
         }
 
         // 6. Draw 3D Aircraft (hidden fuselage in cockpit mode so windshield stays crystal clear)
         if (cameraMode != CameraMode.COCKPIT) {
-            drawMesh(meshSet.body, aircraftMatrix, specular = 0.48f, emissive = 0.04f)
+            if (customAircraftMesh != null) {
+                drawMesh(customAircraftMesh, aircraftMatrix, specular = 0.42f, emissive = 0.05f)
+            } else {
+                drawMesh(meshSet.body, aircraftMatrix, specular = 0.48f, emissive = 0.04f)
 
-            // Animated Flaps
-            val flapDeg = -physics.controls.flapsLevel * 12f
-            Matrix.setIdentityM(subMatrix, 0)
-            Matrix.multiplyMM(subMatrix, 0, aircraftMatrix, 0, subMatrix, 0)
-            Matrix.rotateM(subMatrix, 0, flapDeg, 1f, 0f, 0f)
-            drawMesh(meshSet.flapsLeft, subMatrix, specular = 0.25f)
-            drawMesh(meshSet.flapsRight, subMatrix, specular = 0.25f)
-
-            // Animated Retractable Landing Gear
-            if (physics.gearProgress > 0.04f) {
+                // Animated Flaps
+                val flapDeg = -physics.controls.flapsLevel * 12f
                 Matrix.setIdentityM(subMatrix, 0)
-                Matrix.translateM(subMatrix, 0, 0f, (1f - physics.gearProgress) * 1.4f, 0f)
-                Matrix.scaleM(subMatrix, 0, 1f, physics.gearProgress.coerceAtLeast(0.1f), 1f)
-                val gearWorld = FloatArray(16)
-                Matrix.multiplyMM(gearWorld, 0, aircraftMatrix, 0, subMatrix, 0)
-                drawMesh(meshSet.gear, gearWorld, specular = 0.15f)
-            }
+                Matrix.multiplyMM(subMatrix, 0, aircraftMatrix, 0, subMatrix, 0)
+                Matrix.rotateM(subMatrix, 0, flapDeg, 1f, 0f, 0f)
+                drawMesh(meshSet.flapsLeft, subMatrix, specular = 0.25f)
+                drawMesh(meshSet.flapsRight, subMatrix, specular = 0.25f)
 
-            // Spinning Propellers
-            if (meshSet.propeller != null) {
-                val deg = physics.propAngleRad * 57.2958f
-                for (pos in meshSet.propPositions) {
-                    val local = FloatArray(16)
-                    val world = FloatArray(16)
-                    Matrix.setIdentityM(local, 0)
-                    Matrix.translateM(local, 0, pos.first, pos.second, pos.third)
-                    Matrix.rotateM(local, 0, deg, 0f, 0f, 1f)
-                    Matrix.multiplyMM(world, 0, aircraftMatrix, 0, local, 0)
-                    drawMesh(meshSet.propeller, world, specular = 0.35f)
+                // Animated Retractable Landing Gear
+                if (physics.gearProgress > 0.04f) {
+                    Matrix.setIdentityM(subMatrix, 0)
+                    Matrix.translateM(subMatrix, 0, 0f, (1f - physics.gearProgress) * 1.4f, 0f)
+                    Matrix.scaleM(subMatrix, 0, 1f, physics.gearProgress.coerceAtLeast(0.1f), 1f)
+                    val gearWorld = FloatArray(16)
+                    Matrix.multiplyMM(gearWorld, 0, aircraftMatrix, 0, subMatrix, 0)
+                    drawMesh(meshSet.gear, gearWorld, specular = 0.15f)
+                }
+
+                // Spinning Propellers
+                if (meshSet.propeller != null) {
+                    val deg = physics.propAngleRad * 57.2958f
+                    for (pos in meshSet.propPositions) {
+                        val local = FloatArray(16)
+                        val world = FloatArray(16)
+                        Matrix.setIdentityM(local, 0)
+                        Matrix.translateM(local, 0, pos.first, pos.second, pos.third)
+                        Matrix.rotateM(local, 0, deg, 0f, 0f, 1f)
+                        Matrix.multiplyMM(world, 0, aircraftMatrix, 0, local, 0)
+                        drawMesh(meshSet.propeller, world, specular = 0.35f)
+                    }
                 }
             }
 
@@ -395,7 +411,7 @@ class FlightRenderer(
             val strobeGlow = if (((animClock * 1.6f) % 1f) < 0.18f) 1.8f else 0.9f
             drawMesh(meshSet.navLights, aircraftMatrix, emissive = strobeGlow)
         } else {
-            // Cockpit interior pillars + animated dual-horn yoke
+            // Cockpit interior pillars + animated dual-horn yoke + throttle levers
             drawCockpitInterior(meshSet, ::drawMesh)
         }
 
@@ -525,6 +541,53 @@ class FlightRenderer(
         Matrix.rotateM(yokeLocal, 0, -physics.controls.rollInput * 42f, 0f, 0f, 1f)
         Matrix.multiplyMM(yokeWorld, 0, aircraftMatrix, 0, yokeLocal, 0)
         draw(yokeMesh, yokeWorld, 0, 0.2f, 0.04f, 1f)
+
+        // Animated throttle quadrant levers mounted on the central pedestal
+        val throttleLocal = FloatArray(16)
+        val throttleWorld = FloatArray(16)
+        Matrix.setIdentityM(throttleLocal, 0)
+        Matrix.translateM(throttleLocal, 0, 0f, meshSet.cockpitY - 0.58f, meshSet.cockpitZ - 0.80f)
+        Matrix.rotateM(throttleLocal, 0, 26f - physics.controls.throttle * 52f, 1f, 0f, 0f)
+        Matrix.multiplyMM(throttleWorld, 0, aircraftMatrix, 0, throttleLocal, 0)
+        draw(throttleLeverMesh, throttleWorld, 0, 0.35f, 0.06f, 1f)
+    }
+
+    private fun drawAirportAnimatedProps(
+        draw: (GlMesh?, FloatArray, Int, Float, Float, Float) -> Unit
+    ) {
+        val hw = physics.airport.runwayWidthM * 0.5f
+        val hl = physics.airport.runwayLengthM * 0.5f
+
+        // Spinning radar bar atop the control tower
+        Matrix.setIdentityM(modelMatrix, 0)
+        Matrix.translateM(modelMatrix, 0, hw + 260f, 82.6f, -390f)
+        Matrix.rotateM(modelMatrix, 0, animClock * 48f, 0f, 1f, 0f)
+        draw(towerRadarMesh, modelMatrix, 0, 0.32f, 0.08f, 1f)
+
+        // Windsock mast and swaying windsock near the runway threshold
+        val wsX = -hw - 26f
+        val wsZ = hl - 180f
+        Matrix.setIdentityM(modelMatrix, 0)
+        Matrix.translateM(modelMatrix, 0, wsX, 4.75f, wsZ)
+        Matrix.scaleM(modelMatrix, 0, 0.45f, 9.5f, 0.45f)
+        draw(unitCube, modelMatrix, 0, 0.25f, 0.02f, 1f)
+
+        val windSway = sin(animClock * 2.2f) * (6f + physics.weather.windKts * 0.35f)
+        val sockDroop = (16f - physics.weather.windKts * 0.65f).coerceIn(2f, 18f)
+        Matrix.setIdentityM(modelMatrix, 0)
+        Matrix.translateM(modelMatrix, 0, wsX, 9.5f, wsZ)
+        Matrix.rotateM(modelMatrix, 0, 32f + windSway, 0f, 1f, 0f)
+        Matrix.rotateM(modelMatrix, 0, sockDroop, 1f, 0f, 0f)
+        draw(windsockMesh, modelMatrix, 0, 0.12f, 0.06f, 1f)
+
+        // Animated Follow-Me van patrolling the parallel taxiway
+        val patrolPhase = animClock * 0.075f
+        val vanZ = sin(patrolPhase) * (hl * 0.36f)
+        val vanHeadingDeg = if (cos(patrolPhase) < 0f) 0f else 180f
+        Matrix.setIdentityM(modelMatrix, 0)
+        Matrix.translateM(modelMatrix, 0, hw + 95f, 0.12f, vanZ)
+        Matrix.rotateM(modelMatrix, 0, vanHeadingDeg, 0f, 1f, 0f)
+        draw(followMeVanMesh, modelMatrix, 0, 0.35f, 0.14f, 1f)
     }
 
     private fun drawRain(camPos: FloatArray) {

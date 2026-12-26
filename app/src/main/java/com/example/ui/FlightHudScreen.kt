@@ -128,7 +128,8 @@ fun FlightHudScreen(
                     unlockedAircraftBanner = unlocked
                     savingState = false
                 }
-            }
+            },
+            customAircraftMesh = config.customModel?.mesh
         )
     }
 

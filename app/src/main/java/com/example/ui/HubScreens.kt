@@ -1,5 +1,10 @@
 package com.example.ui
 
+import android.content.Intent
+import android.net.Uri
+import android.provider.OpenableColumns
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -22,17 +27,19 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.AirplanemodeActive
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.FlightTakeoff
 import androidx.compose.material.icons.rounded.History
@@ -40,6 +47,7 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.NightsStay
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Thunderstorm
+import androidx.compose.material.icons.rounded.ViewInAr
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material.icons.rounded.WbTwilight
 import androidx.compose.material3.Button
@@ -64,8 +72,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -87,12 +97,15 @@ import com.example.R
 import com.example.auth.signOut
 import com.example.data.AircraftSpec
 import com.example.data.AirportSpec
+import com.example.data.AssetCategoryFilter
 import com.example.data.AviationCatalog
 import com.example.data.FlightLogEntry
 import com.example.data.GameMode
+import com.example.data.ModelSourcesCatalog
 import com.example.data.PilotProfile
 import com.example.data.TimeOfDay
 import com.example.data.WeatherPreset
+import com.example.graphics.LoadedModelResult
 import com.example.ui.theme.AvionicsCyan
 import com.example.ui.theme.CautionAmber
 import com.example.ui.theme.CockpitOutline
@@ -117,6 +130,8 @@ fun HubScaffold(
     val selectedWeather by viewModel.selectedWeather.collectAsStateWithLifecycle()
     val selectedTime by viewModel.selectedTimeOfDay.collectAsStateWithLifecycle()
     val banner by viewModel.statusBanner.collectAsStateWithLifecycle()
+    val customModel by viewModel.customModel.collectAsStateWithLifecycle()
+    val isImportingModel by viewModel.isImportingModel.collectAsStateWithLifecycle()
 
     val profile = (profileState as? UiState.Success)?.data
     val unlockedSet = remember(profile) {
@@ -142,7 +157,14 @@ fun HubScaffold(
                                 selected = tab == t,
                                 onClick = { viewModel.selectTab(t) },
                                 icon = { Icon(tabIcon(t), contentDescription = t.labelEs) },
-                                label = { Text(t.labelEs, maxLines = 1) },
+                                label = {
+                                    Text(
+                                        t.labelEs,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                },
                                 colors = NavigationBarItemDefaults.colors(
                                     selectedIconColor = SkyVoid,
                                     selectedTextColor = AvionicsCyan,
@@ -173,7 +195,14 @@ fun HubScaffold(
                                 selected = tab == t,
                                 onClick = { viewModel.selectTab(t) },
                                 icon = { Icon(tabIcon(t), contentDescription = t.labelEs) },
-                                label = { Text(t.labelEs, maxLines = 1) },
+                                label = {
+                                    Text(
+                                        t.labelEs,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                },
                                 modifier = Modifier.testTag("rail_${t.name.lowercase()}")
                             )
                         }
@@ -219,6 +248,8 @@ fun HubScaffold(
                                 selectedWeather = selectedWeather,
                                 selectedTime = selectedTime,
                                 unlockedIds = unlockedSet,
+                                customModel = customModel,
+                                onClearCustomModel = viewModel::clearCustomModel,
                                 onSelectAircraft = viewModel::selectAircraft,
                                 onSelectWeather = viewModel::selectWeather,
                                 onSelectTime = viewModel::selectTimeOfDay,
@@ -238,6 +269,13 @@ fun HubScaffold(
                                 selectedAirport = selectedAirport,
                                 onLaunchMode = { mode -> viewModel.launchFlight(mode) }
                             )
+                            HubTab.MODELS -> ModelsTab(
+                                customModel = customModel,
+                                isImporting = isImportingModel,
+                                onImportModel = viewModel::importCustomModel,
+                                onClearCustomModel = viewModel::clearCustomModel,
+                                onTestFlight = { viewModel.launchFlight() }
+                            )
                             HubTab.LOGBOOK -> LogbookTab(
                                 profileState = profileState,
                                 logsState = logsState,
@@ -256,6 +294,7 @@ private fun tabIcon(tab: HubTab): ImageVector = when (tab) {
     HubTab.HANGAR -> Icons.Rounded.AirplanemodeActive
     HubTab.AIRPORTS -> Icons.Rounded.Public
     HubTab.MODES -> Icons.Rounded.Flag
+    HubTab.MODELS -> Icons.Rounded.ViewInAr
     HubTab.LOGBOOK -> Icons.Rounded.History
 }
 
@@ -268,6 +307,8 @@ private fun HangarTab(
     selectedWeather: WeatherPreset,
     selectedTime: TimeOfDay,
     unlockedIds: Set<String>,
+    customModel: LoadedModelResult?,
+    onClearCustomModel: () -> Unit,
     onSelectAircraft: (String) -> Unit,
     onSelectWeather: (WeatherPreset) -> Unit,
     onSelectTime: (TimeOfDay) -> Unit,
@@ -335,10 +376,53 @@ private fun HangarTab(
             }
         }
 
+        // Active imported 3D model indicator (when user imports .OBJ / .GLB)
+        if (customModel != null) {
+            item {
+                Surface(
+                    color = CockpitPanelElevated,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(1.dp, SafeEmerald.copy(alpha = 0.7f), RoundedCornerShape(14.dp))
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(Icons.Rounded.ViewInAr, contentDescription = null, tint = SafeEmerald, modifier = Modifier.size(20.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "MODELO 3D ACTIVO: ${customModel.displayName}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = SafeEmerald,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = "${customModel.formatLabel} · ${customModel.triangleCount} triángulos",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        IconButton(
+                            onClick = onClearCustomModel,
+                            modifier = Modifier.testTag("hangar_clear_custom_model")
+                        ) {
+                            Icon(Icons.Rounded.Close, contentDescription = "Restaurar avión integrado", tint = Color.White, modifier = Modifier.size(18.dp))
+                        }
+                    }
+                }
+            }
+        }
+
         // Fleet horizontal selector
         item {
             Text(
-                text = "FLOTA DISPONIBLE (5 AERONAVES)",
+                text = "FLOTA DISPONIBLE (${AviationCatalog.aircraft.size} AERONAVES)",
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -716,6 +800,257 @@ private fun ModesTab(
                         colors = ButtonDefaults.buttonColors(containerColor = AvionicsCyan, contentColor = SkyVoid)
                     ) {
                         Text("Jugar", style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ModelsTab(
+    customModel: LoadedModelResult?,
+    isImporting: Boolean,
+    onImportModel: (android.content.Context, Uri, String) -> Unit,
+    onClearCustomModel: () -> Unit,
+    onTestFlight: () -> Unit
+) {
+    val context = LocalContext.current
+    var selectedFilter by remember { mutableStateOf(AssetCategoryFilter.ALL) }
+
+    val openDocLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            var resolvedName = "modelo_personalizado.glb"
+            context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (idx >= 0) {
+                        val value = cursor.getString(idx)
+                        if (!value.isNullOrBlank()) resolvedName = value
+                    }
+                }
+            }
+            onImportModel(context, uri, resolvedName)
+        }
+    }
+
+    val filteredResources = remember(selectedFilter) {
+        if (selectedFilter == AssetCategoryFilter.ALL) {
+            ModelSourcesCatalog.resources
+        } else {
+            ModelSourcesCatalog.resources.filter { it.category == selectedFilter }
+        }
+    }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Text("MODELOS 3D E IMPORTADOR", style = MaterialTheme.typography.headlineLarge, color = Color.White)
+            Text(
+                "Importa archivos .OBJ o .GLB reales directamente al simulador o explora catálogos gratuitos verificados.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        // Import & Active Custom 3D Model Card
+        item {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = CockpitPanelElevated),
+                shape = RoundedCornerShape(18.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(
+                        width = if (customModel != null) 1.5.dp else 1.dp,
+                        color = if (customModel != null) SafeEmerald else CockpitOutline,
+                        shape = RoundedCornerShape(18.dp)
+                    )
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(Icons.Rounded.ViewInAr, contentDescription = null, tint = AvionicsCyan, modifier = Modifier.size(26.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = customModel?.displayName ?: "Malla 3D integrada activa",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = Color.White,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = if (customModel != null) {
+                                    "${customModel.formatLabel} · ${customModel.triangleCount} triángulos · ${customModel.vertexCount} vértices"
+                                } else {
+                                    "Soporta Wavefront .OBJ y glTF binario .GLB (auto-escalado para móvil)"
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (customModel != null) SafeEmerald else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Button(
+                            onClick = { openDocLauncher.launch(arrayOf("*/*")) },
+                            enabled = !isImporting,
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = AvionicsCyan, contentColor = SkyVoid),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .testTag("import_3d_model_button")
+                        ) {
+                            if (isImporting) {
+                                CircularProgressIndicator(color = SkyVoid, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+                            } else {
+                                Icon(Icons.Rounded.FileUpload, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Importar .OBJ / .GLB", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+
+                        if (customModel != null) {
+                            OutlinedButton(
+                                onClick = onClearCustomModel,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .height(48.dp)
+                                    .testTag("clear_3d_model_button")
+                            ) {
+                                Text("Revertir")
+                            }
+                        }
+                    }
+
+                    if (customModel != null) {
+                        Button(
+                            onClick = onTestFlight,
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = SafeEmerald, contentColor = SkyVoid),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("test_flight_custom_model_button")
+                        ) {
+                            Icon(Icons.Rounded.FlightTakeoff, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Probar vuelo con este modelo 3D")
+                        }
+                    }
+                }
+            }
+        }
+
+        // Category filter chips
+        item {
+            Text(
+                text = "BIBLIOTECAS GRATUITAS VERIFICADAS",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(AssetCategoryFilter.entries) { filter ->
+                    FilterChip(
+                        selected = filter == selectedFilter,
+                        onClick = { selectedFilter = filter },
+                        label = { Text(filter.labelEs) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = AvionicsCyan.copy(alpha = 0.22f),
+                            selectedLabelColor = AvionicsCyan
+                        ),
+                        modifier = Modifier.testTag("model_filter_${filter.name.lowercase()}")
+                    )
+                }
+            }
+        }
+
+        // Verified Catalog Cards
+        items(filteredResources, key = { it.id }) { item ->
+            Card(
+                colors = CardDefaults.cardColors(containerColor = CockpitPanel),
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, CockpitOutline, RoundedCornerShape(16.dp))
+                    .testTag("asset_source_${item.id}")
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(item.source.uppercase(), style = MaterialTheme.typography.labelSmall, color = AvionicsCyan)
+                            Text(item.title, style = MaterialTheme.typography.titleMedium, color = Color.White)
+                        }
+                        Surface(
+                            color = SkyVoid,
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Text(
+                                text = item.formats,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = CautionAmber,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = item.description,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(
+                            color = SafeEmerald.copy(alpha = 0.14f),
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Text(
+                                text = item.license,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = SafeEmerald,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(item.url))
+                                runCatching { context.startActivity(intent) }
+                            },
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier
+                                .height(48.dp)
+                                .testTag("open_source_${item.id}")
+                        ) {
+                            Text("Abrir")
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = "Abrir ${item.source}", modifier = Modifier.size(16.dp))
+                        }
                     }
                 }
             }

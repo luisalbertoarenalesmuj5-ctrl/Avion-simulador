@@ -48,22 +48,26 @@ fun AircraftSilhouette(
         val tail = Path()
 
         when (spec.category) {
-            AircraftCategory.SMALL -> {
-                wing.moveTo(cx - w * 0.34f, cy - h * 0.08f)
-                wing.lineTo(cx + w * 0.34f, cy - h * 0.08f)
-                wing.lineTo(cx + w * 0.34f, cy + h * 0.07f)
-                wing.lineTo(cx - w * 0.34f, cy + h * 0.07f)
+            AircraftCategory.SMALL, AircraftCategory.TRAINER -> {
+                val spanScale = if (spec.category == AircraftCategory.TRAINER) 0.36f else 0.34f
+                wing.moveTo(cx - w * spanScale, cy - h * 0.08f)
+                wing.lineTo(cx + w * spanScale, cy - h * 0.08f)
+                wing.lineTo(cx + w * (spanScale - 0.04f), cy + h * 0.07f)
+                wing.lineTo(cx - w * (spanScale - 0.04f), cy + h * 0.07f)
                 wing.close()
-                tail.moveTo(cx - w * 0.14f, cy + h * 0.25f)
-                tail.lineTo(cx + w * 0.14f, cy + h * 0.25f)
+                tail.moveTo(cx - w * 0.15f, cy + h * 0.25f)
+                tail.lineTo(cx + w * 0.15f, cy + h * 0.25f)
                 tail.lineTo(cx + w * 0.12f, cy + h * 0.34f)
                 tail.lineTo(cx - w * 0.12f, cy + h * 0.34f)
                 tail.close()
                 drawPath(wing, primary)
                 drawPath(tail, accent)
                 drawRoundRect(primary, Offset(cx - w * 0.055f, cy - h * 0.35f), Size(w * 0.11f, h * 0.70f), CornerRadius(14f, 14f))
+                if (spec.category == AircraftCategory.TRAINER) {
+                    drawRoundRect(AvionicsCyan.copy(alpha = 0.7f), Offset(cx - w * 0.032f, cy - h * 0.18f), Size(w * 0.064f, h * 0.24f), CornerRadius(12f, 12f))
+                }
                 // Prop arc
-                drawLine(CautionAmber, Offset(cx - w * 0.12f, cy - h * 0.37f), Offset(cx + w * 0.12f, cy - h * 0.37f), 3.5f, StrokeCap.Round)
+                drawLine(CautionAmber, Offset(cx - w * 0.13f, cy - h * 0.37f), Offset(cx + w * 0.13f, cy - h * 0.37f), 3.5f, StrokeCap.Round)
             }
             AircraftCategory.PASSENGER -> {
                 wing.moveTo(cx - w * 0.42f, cy - h * 0.06f)

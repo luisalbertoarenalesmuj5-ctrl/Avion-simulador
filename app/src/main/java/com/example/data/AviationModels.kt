@@ -11,7 +11,8 @@ enum class AircraftCategory(val labelEs: String) {
     PRIVATE("Privado"),
     SMALL("Pequeño"),
     PASSENGER("Regional"),
-    CARGO("Carga")
+    CARGO("Carga"),
+    TRAINER("Entrenamiento")
 }
 
 enum class EngineType {
@@ -348,6 +349,36 @@ object AviationCatalog {
             statRange = 0.25f,
             statPayload = 0.20f,
             statHandling = 0.95f
+        ),
+        AircraftSpec(
+            id = "t6_trainer",
+            name = "Texan II Entrenador",
+            callsign = "TR-06",
+            category = AircraftCategory.TRAINER,
+            engineType = EngineType.TURBOPROP_TWIN,
+            description = "Avión de entrenamiento avanzado turbohélice con cabina en tándem, alta agilidad y maniobras acrobáticas.",
+            cruiseSpeedKts = 270f,
+            maxSpeedKts = 316f,
+            stallSpeedKts = 74f,
+            takeoffSpeedKts = 92f,
+            maxAltitudeFt = 31000f,
+            thrustToWeight = 0.42f,
+            wingAreaM2 = 16.5f,
+            massKg = 2948f,
+            fuelCapacityL = 677f,
+            rangeNm = 900,
+            capacityLabel = "2 pilotos",
+            agility = 1.45f,
+            wingspanM = 10.2f,
+            lengthM = 10.2f,
+            requiredXp = 0,
+            primaryColorHex = 0xFFFFFFFF,
+            accentColorHex = 0xFFFF6D00,
+            liveryStripeHex = 0xFF0B1F37,
+            statSpeed = 0.62f,
+            statRange = 0.46f,
+            statPayload = 0.18f,
+            statHandling = 1.0f
         ),
         AircraftSpec(
             id = "at76_regional",
