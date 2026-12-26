@@ -119,7 +119,9 @@ fun HubScaffold(
 
     val profile = (profileState as? UiState.Success)?.data
     val unlockedSet = remember(profile) {
-        (profile?.unlockedAircraftIds ?: listOf("c172_skyhawk", "at76_regional", "b738_commercial")).toSet()
+        val base = (profile?.unlockedAircraftIds ?: listOf("c172_skyhawk", "at76_regional", "b738_commercial")).toSet()
+        val freeIds = AviationCatalog.aircraft.filter { it.requiredXp == 0 }.map { it.id }.toSet()
+        base + freeIds
     }
     val selectedAircraft = AviationCatalog.aircraftById(selectedAircraftId)
     val selectedAirport = AviationCatalog.airportById(selectedAirportId)

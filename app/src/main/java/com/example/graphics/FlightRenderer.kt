@@ -18,8 +18,10 @@ import com.example.sim.FlightPhysicsEngine
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 import kotlin.math.PI
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlin.math.sqrt
 import kotlin.random.Random
 
 class FlightRenderer(
@@ -71,7 +73,14 @@ class FlightRenderer(
     private var glbAircraft: LoadedGlbModel? = null
     private var glbParkedA320: LoadedGlbModel? = null
     private var glbParkedB787: LoadedGlbModel? = null
+    private var glbHelicopter: LoadedGlbModel? = null
+    private var glbEvtol: LoadedGlbModel? = null
+    private var glbDrone: LoadedGlbModel? = null
+    private var glbBalloon: LoadedGlbModel? = null
+    private var glbWoodTower: LoadedGlbModel? = null
     private var glbServiceTruck: LoadedGlbModel? = null
+    private var pilotHuman: SkinnedGlbModel? = null
+    private var crewHuman: SkinnedGlbModel? = null
     private var runwayMesh: GlMesh? = null
     private var terrainMesh: GlMesh? = null
     private var airportMeshes: SceneMeshes.AirportComplexMeshes? = null
@@ -123,6 +132,22 @@ class FlightRenderer(
 
     @Volatile private var pendingReset = false
 
+    // On-foot 3D human pilot state (exit / walk / run / inspect / board aircraft)
+    @Volatile var onFoot = false
+        private set
+    @Volatile private var walkStickX = 0f
+    @Volatile private var walkStickY = 0f
+    @Volatile private var walkSprinting = false
+    private var pilotX = 0f
+    private var pilotY = 0f
+    private var pilotZ = 0f
+    private var pilotYawRad = 0f
+    private var pilotSpeed = 0f
+    private var pilotCamInitialized = false
+    private var smoothPilotCamX = 0f
+    private var smoothPilotCamY = 2.5f
+    private var smoothPilotCamZ = 0f
+
     init {
         audioEngine.setEngineType(initialAircraft.engineType)
         val rng = Random(4242)
@@ -136,6 +161,58 @@ class FlightRenderer(
 
     fun updateControls(controls: FlightControls) {
         physics.updateControls(controls)
+    }
+
+    fun updateWalkInput(stickX: Float, stickY: Float, sprinting: Boolean) {
+        walkStickX = stickX.coerceIn(-1f, 1f)
+        walkStickY = stickY.coerceIn(-1f, 1f)
+        walkSprinting = sprinting
+    }
+
+    fun toggleOnFoot() {
+        if (!onFoot) {
+            val speedKts = FlightPhysicsEngine.msToKts(physics.speedMs)
+            if (!physics.onGround || speedKts > 15f) {
+                physics.showAlert("DETÉN EL AVIÓN PARA SALIR", 2.2f)
+                return
+            }
+            val sideOffset = (physics.aircraft.wingspanM * 0.32f + 4.0f).coerceIn(6f, 18f)
+            val cosY = cos(physics.yawRad)
+            val sinY = sin(physics.yawRad)
+            // Step out beside the left wing/door facing the airport apron
+            pilotX = physics.x - cosY * sideOffset
+            pilotZ = physics.z - sinY * sideOffset
+            pilotY = FlightPhysicsEngine.getTerrainHeight(pilotX, pilotZ, physics.airport)
+            pilotYawRad = physics.yawRad + 0.55f
+            orbitYawDeg = pilotYawRad * 57.2958f
+            orbitPitchDeg = 8f
+            pilotSpeed = 0f
+            pilotCamInitialized = false
+            onFoot = true
+            physics.controls = physics.controls.copy(throttle = 0f, brakes = true, pitchInput = 0f, rollInput = 0f, yawInput = 0f)
+            physics.showAlert("A PIE — EXPLORA O VUELVE AL AVIÓN", 2.8f)
+        } else {
+            val dist = pilotDistanceToAircraft()
+            val boardRadius = (physics.aircraft.wingspanM * 0.6f + 12f).coerceIn(18f, 38f)
+            if (dist > boardRadius) {
+                physics.showAlert("ACÉRCATE AL AVIÓN (${dist.toInt()}m)", 2.0f)
+                return
+            }
+            onFoot = false
+            walkStickX = 0f
+            walkStickY = 0f
+            walkSprinting = false
+            orbitYawDeg = 0f
+            orbitPitchDeg = 0f
+            camInitialized = false
+            physics.showAlert("EN CABINA — LISTO PARA VOLAR", 2.2f)
+        }
+    }
+
+    private fun pilotDistanceToAircraft(): Float {
+        val dx = pilotX - physics.x
+        val dz = pilotZ - physics.z
+        return sqrt(dx * dx + dz * dz)
     }
 
     fun requestReset() {
@@ -167,7 +244,16 @@ class FlightRenderer(
         }
         glbParkedA320 = ModelLoader.loadGlbFromAsset(context, Bundled3DAssets.parkedAirlinerA320, alignBottomToZero = true)
         glbParkedB787 = ModelLoader.loadGlbFromAsset(context, Bundled3DAssets.parkedAirlinerB787, alignBottomToZero = true)
+        glbHelicopter = ModelLoader.loadGlbFromAsset(context, Bundled3DAssets.parkedHelicopter, alignBottomToZero = true)
+        glbEvtol = ModelLoader.loadGlbFromAsset(context, Bundled3DAssets.parkedEvtol, alignBottomToZero = true)
+        glbDrone = ModelLoader.loadGlbFromAsset(context, Bundled3DAssets.patrolDrone, alignBottomToZero = true)
+        glbBalloon = ModelLoader.loadGlbFromAsset(context, Bundled3DAssets.hotAirBalloon, alignBottomToZero = true)
+        glbWoodTower = ModelLoader.loadGlbFromAsset(context, Bundled3DAssets.lookoutTower, alignBottomToZero = true)
         glbServiceTruck = ModelLoader.loadGlbFromAsset(context, Bundled3DAssets.airportServiceTruck, alignBottomToZero = true)
+        pilotHuman = SkinnedGlbModel.loadFromAsset(context, Bundled3DAssets.PILOT_HUMAN_ASSET)
+        crewHuman = SkinnedGlbModel.loadFromAsset(context, Bundled3DAssets.PILOT_HUMAN_ASSET)?.apply {
+            updateAnimation(0.4f, "Idle")
+        }
 
         runwayMesh = SceneMeshes.buildRunwayMesh(physics.airport)
         terrainMesh = SceneMeshes.buildTerrainMesh(physics.airport)
@@ -204,6 +290,11 @@ class FlightRenderer(
 
         if (pendingReset) {
             pendingReset = false
+            onFoot = false
+            walkStickX = 0f
+            walkStickY = 0f
+            walkSprinting = false
+            pilotCamInitialized = false
             physics.reset()
             camInitialized = false
             trailCount = 0
@@ -215,18 +306,29 @@ class FlightRenderer(
         physics.timeOfDay = desiredTimeOfDay
 
         if (!paused) {
-            physics.step(dt)
+            if (!onFoot) {
+                physics.step(dt)
+            } else {
+                stepPilotOnFoot(dt)
+            }
             animClock += dt
         }
 
         // Update synthesized engine/wind/rain audio
-        val tele = physics.snapshotTelemetry()
+        val baseTele = physics.snapshotTelemetry()
+        val pDist = if (onFoot) pilotDistanceToAircraft() else 0f
+        val boardRadius = (physics.aircraft.wingspanM * 0.6f + 12f).coerceIn(18f, 38f)
+        val tele = baseTele.copy(
+            onFoot = onFoot,
+            pilotDistToAircraftM = pDist,
+            canBoard = onFoot && pDist <= boardRadius
+        )
         audioEngine.updateState(
-            throttle = if (paused) 0f else physics.controls.throttle,
-            airspeedKts = if (paused) 0f else tele.speedKts,
+            throttle = if (paused || onFoot) 0f else physics.controls.throttle,
+            airspeedKts = if (paused || onFoot) 0f else tele.speedKts,
             rainIntensity = if (paused) 0f else physics.weather.rainIntensity,
-            stalling = !paused && tele.isStalling,
-            onGround = tele.onGround
+            stalling = !paused && !onFoot && tele.isStalling,
+            onGround = onFoot || tele.onGround
         )
 
         // Push telemetry to Compose HUD ~18 Hz
@@ -255,65 +357,91 @@ class FlightRenderer(
         val sinY = sin(physics.yawRad)
         val cosY = cos(physics.yawRad)
 
-        when (cameraMode) {
-            CameraMode.COCKPIT -> {
-                val eyeLocal = floatArrayOf(0f, meshSet.cockpitY, meshSet.cockpitZ, 1f)
-                val targetLocal = floatArrayOf(0f, meshSet.cockpitY - 0.12f, meshSet.cockpitZ - 40f, 1f)
-                val upLocal = floatArrayOf(0f, 1f, 0f, 0f)
-                val eyeWorld = FloatArray(4)
-                val tgtWorld = FloatArray(4)
-                val upWorld = FloatArray(4)
-                Matrix.multiplyMV(eyeWorld, 0, aircraftMatrix, 0, eyeLocal, 0)
-                Matrix.multiplyMV(tgtWorld, 0, aircraftMatrix, 0, targetLocal, 0)
-                Matrix.multiplyMV(upWorld, 0, aircraftMatrix, 0, upLocal, 0)
-                camPos[0] = eyeWorld[0]; camPos[1] = eyeWorld[1]; camPos[2] = eyeWorld[2]
-                lookAt[0] = tgtWorld[0]; lookAt[1] = tgtWorld[1]; lookAt[2] = tgtWorld[2]
-                upVec[0] = upWorld[0]; upVec[1] = upWorld[1]; upVec[2] = upWorld[2]
+        if (onFoot) {
+            val camYaw = orbitYawDeg * 0.017453f
+            val dist = 5.4f
+            val pitchOff = (orbitPitchDeg.coerceIn(-12f, 36f) * 0.09f)
+            val tgtX = pilotX - sin(camYaw) * dist
+            val tgtY = (pilotY + 2.15f + pitchOff).coerceAtLeast(1.1f)
+            val tgtZ = pilotZ + cos(camYaw) * dist
+            if (!pilotCamInitialized) {
+                smoothPilotCamX = tgtX; smoothPilotCamY = tgtY; smoothPilotCamZ = tgtZ
+                pilotCamInitialized = true
+            } else {
+                val lerp = (dt * 9.5f).coerceAtMost(1f)
+                smoothPilotCamX += (tgtX - smoothPilotCamX) * lerp
+                smoothPilotCamY += (tgtY - smoothPilotCamY) * lerp
+                smoothPilotCamZ += (tgtZ - smoothPilotCamZ) * lerp
             }
-            CameraMode.SIDE -> {
-                val sideDist = meshSet.cameraChaseDist * 0.92f
-                val tgtX = physics.x + cosY * sideDist
-                val tgtY = planeBaseY + 2.8f
-                val tgtZ = physics.z + sinY * sideDist
-                camPos[0] = tgtX; camPos[1] = tgtY; camPos[2] = tgtZ
-                lookAt[0] = physics.x; lookAt[1] = planeBaseY + 0.5f; lookAt[2] = physics.z
-            }
-            CameraMode.CINEMATIC -> {
-                val orbit = animClock * 0.32f + orbitYawDeg * 0.01745f
-                val dist = meshSet.cameraChaseDist * 1.18f
-                camPos[0] = physics.x + sin(orbit) * dist
-                camPos[1] = planeBaseY + meshSet.cameraChaseHeight * 0.85f + sin(animClock * 0.5f) * 3.5f
-                camPos[2] = physics.z + cos(orbit) * dist
-                lookAt[0] = physics.x; lookAt[1] = planeBaseY + 0.6f; lookAt[2] = physics.z
-            }
-            CameraMode.EXTERIOR -> {
-                val extraYaw = orbitYawDeg * 0.017453f
-                val effYaw = physics.yawRad + extraYaw
-                val dist = meshSet.cameraChaseDist
-                val pitchOff = (orbitPitchDeg.coerceIn(-18f, 38f) * 0.22f)
-                val targetCamX = physics.x - sin(effYaw) * dist
-                val targetCamY = (planeBaseY + meshSet.cameraChaseHeight + pitchOff).coerceAtLeast(1.8f)
-                val targetCamZ = physics.z + cos(effYaw) * dist
-
-                if (!camInitialized) {
-                    smoothCamX = targetCamX; smoothCamY = targetCamY; smoothCamZ = targetCamZ
-                    camInitialized = true
-                } else {
-                    val lerp = (dt * 7.2f).coerceAtMost(1f)
-                    smoothCamX += (targetCamX - smoothCamX) * lerp
-                    smoothCamY += (targetCamY - smoothCamY) * lerp
-                    smoothCamZ += (targetCamZ - smoothCamZ) * lerp
+            camPos[0] = smoothPilotCamX; camPos[1] = smoothPilotCamY; camPos[2] = smoothPilotCamZ
+            lookAt[0] = pilotX
+            lookAt[1] = pilotY + 1.32f
+            lookAt[2] = pilotZ
+        } else {
+            when (cameraMode) {
+                CameraMode.COCKPIT -> {
+                    val eyeLocal = floatArrayOf(0f, meshSet.cockpitY, meshSet.cockpitZ, 1f)
+                    val targetLocal = floatArrayOf(0f, meshSet.cockpitY - 0.12f, meshSet.cockpitZ - 40f, 1f)
+                    val upLocal = floatArrayOf(0f, 1f, 0f, 0f)
+                    val eyeWorld = FloatArray(4)
+                    val tgtWorld = FloatArray(4)
+                    val upWorld = FloatArray(4)
+                    Matrix.multiplyMV(eyeWorld, 0, aircraftMatrix, 0, eyeLocal, 0)
+                    Matrix.multiplyMV(tgtWorld, 0, aircraftMatrix, 0, targetLocal, 0)
+                    Matrix.multiplyMV(upWorld, 0, aircraftMatrix, 0, upLocal, 0)
+                    camPos[0] = eyeWorld[0]; camPos[1] = eyeWorld[1]; camPos[2] = eyeWorld[2]
+                    lookAt[0] = tgtWorld[0]; lookAt[1] = tgtWorld[1]; lookAt[2] = tgtWorld[2]
+                    upVec[0] = upWorld[0]; upVec[1] = upWorld[1]; upVec[2] = upWorld[2]
                 }
-                camPos[0] = smoothCamX; camPos[1] = smoothCamY; camPos[2] = smoothCamZ
-                lookAt[0] = physics.x + sinY * 8f
-                lookAt[1] = planeBaseY + 1.0f
-                lookAt[2] = physics.z - cosY * 8f
+                CameraMode.SIDE -> {
+                    val sideDist = meshSet.cameraChaseDist * 0.92f
+                    val tgtX = physics.x + cosY * sideDist
+                    val tgtY = planeBaseY + 2.8f
+                    val tgtZ = physics.z + sinY * sideDist
+                    camPos[0] = tgtX; camPos[1] = tgtY; camPos[2] = tgtZ
+                    lookAt[0] = physics.x; lookAt[1] = planeBaseY + 0.5f; lookAt[2] = physics.z
+                }
+                CameraMode.CINEMATIC -> {
+                    val orbit = animClock * 0.32f + orbitYawDeg * 0.01745f
+                    val dist = meshSet.cameraChaseDist * 1.18f
+                    camPos[0] = physics.x + sin(orbit) * dist
+                    camPos[1] = planeBaseY + meshSet.cameraChaseHeight * 0.85f + sin(animClock * 0.5f) * 3.5f
+                    camPos[2] = physics.z + cos(orbit) * dist
+                    lookAt[0] = physics.x; lookAt[1] = planeBaseY + 0.6f; lookAt[2] = physics.z
+                }
+                CameraMode.EXTERIOR -> {
+                    val extraYaw = orbitYawDeg * 0.017453f
+                    val effYaw = physics.yawRad + extraYaw
+                    val dist = meshSet.cameraChaseDist
+                    val pitchOff = (orbitPitchDeg.coerceIn(-18f, 38f) * 0.22f)
+                    val targetCamX = physics.x - sin(effYaw) * dist
+                    val targetCamY = (planeBaseY + meshSet.cameraChaseHeight + pitchOff).coerceAtLeast(1.8f)
+                    val targetCamZ = physics.z + cos(effYaw) * dist
+
+                    if (!camInitialized) {
+                        smoothCamX = targetCamX; smoothCamY = targetCamY; smoothCamZ = targetCamZ
+                        camInitialized = true
+                    } else {
+                        val lerp = (dt * 7.2f).coerceAtMost(1f)
+                        smoothCamX += (targetCamX - smoothCamX) * lerp
+                        smoothCamY += (targetCamY - smoothCamY) * lerp
+                        smoothCamZ += (targetCamZ - smoothCamZ) * lerp
+                    }
+                    camPos[0] = smoothCamX; camPos[1] = smoothCamY; camPos[2] = smoothCamZ
+                    lookAt[0] = physics.x + sinY * 8f
+                    lookAt[1] = planeBaseY + 1.0f
+                    lookAt[2] = physics.z - cosY * 8f
+                }
             }
         }
 
         // Dynamic speed-based camera FOV (subtle wide-angle exhilaration at high speeds)
-        val speedNorm = (tele.speedKts / physics.aircraft.maxSpeedKts.coerceAtLeast(120f)).coerceIn(0f, 1f)
-        val targetFov = if (cameraMode == CameraMode.COCKPIT) 58f + speedNorm * 4f else 53f + speedNorm * 10f
+        val speedNorm = if (onFoot) 0f else (tele.speedKts / physics.aircraft.maxSpeedKts.coerceAtLeast(120f)).coerceIn(0f, 1f)
+        val targetFov = when {
+            onFoot -> if (pilotSpeed > 6f) 60f else 56f
+            cameraMode == CameraMode.COCKPIT -> 58f + speedNorm * 4f
+            else -> 53f + speedNorm * 10f
+        }
         currentFov += (targetFov - currentFov) * (dt * 4f).coerceAtMost(1f)
         Matrix.perspectiveM(projMatrix, 0, currentFov, surfaceAspect, 0.35f, 20000f)
 
@@ -397,8 +525,11 @@ class FlightRenderer(
         val wetSpec = 0.18f + physics.weather.rainIntensity * 0.65f
         drawMesh(runwayMesh, modelMatrix, texId = runwayTex, specular = wetSpec, emissive = 0f, fresnel = 0.12f + physics.weather.rainIntensity * 0.28f)
 
-        // 5. Dynamic Contact Ground Shadow directly underneath aircraft
+        // 5. Dynamic Contact Ground Shadow directly underneath aircraft (and pilot when on foot)
         drawGroundContactShadow(physics.x, physics.y, physics.z, physics.yawRad, physics.aircraft.wingspanM)
+        if (onFoot) {
+            drawGroundContactShadow(pilotX, 0.05f, pilotZ, pilotYawRad, 1.4f)
+        }
         lit.use()
 
         // 6. Airport Buildings, Terminals, Tower, Lights
@@ -419,17 +550,24 @@ class FlightRenderer(
             drawApproachStrobeSequence()
             lit.use()
 
-            // Animated airport ground props (radar dish, windsock + pole, real parked airliners, service truck)
+            // Animated airport ground props (radar dish, windsock + pole, real parked airliners, heli, eVTOL, drone, balloon, tower, truck)
             drawAirportAnimatedProps { m, mat, t, sp, em, al -> drawMesh(m, mat, t, sp, em, al, 0.28f) }
+
+            // Standing ground crew near apron jetbridge & helipad (real rigged 3D humans)
+            crewHuman?.let { crew ->
+                val hw = physics.airport.runwayWidthM * 0.5f
+                drawSkinnedHuman(crew, hw + 178f, 0f, -162f, -1.2f, uMvp, uModel, uUseTex, uTex, uSpec, uFresnel, uEmissive, uAlpha, aPos, aNorm, aUv, aCol)
+                drawSkinnedHuman(crew, hw + 108f, 0f, 248f, -1.8f, uMvp, uModel, uUseTex, uTex, uSpec, uFresnel, uEmissive, uAlpha, aPos, aNorm, aUv, aCol)
+            }
         }
 
         // 7. Update & Draw Wingtip Contrails / Vortex Ribbons
-        if (!paused) {
+        if (!paused && !onFoot) {
             updateContrails(dt, tele.speedKts, physics.aircraft.wingspanM * 0.46f)
         }
 
-        // 8. Draw 3D Aircraft (hidden fuselage in cockpit mode so windshield stays crystal clear)
-        if (cameraMode != CameraMode.COCKPIT) {
+        // 8. Draw 3D Aircraft (always visible when on foot so pilot can walk around & board it!)
+        if (onFoot || cameraMode != CameraMode.COCKPIT) {
             if (activeGlb != null) {
                 for (sub in activeGlb.subMeshes) {
                     drawMesh(
@@ -486,6 +624,13 @@ class FlightRenderer(
         } else {
             // Cockpit interior pillars + animated dual-horn yoke + throttle levers
             drawCockpitInterior(meshSet) { m, mat, t, sp, em, al -> drawMesh(m, mat, t, sp, em, al, 0.20f) }
+        }
+
+        // 8b. Draw Real Animated 3D Human Pilot Avatar when on foot
+        if (onFoot) {
+            pilotHuman?.let { avatar ->
+                drawSkinnedHuman(avatar, pilotX, pilotY, pilotZ, pilotYawRad, uMvp, uModel, uUseTex, uTex, uSpec, uFresnel, uEmissive, uAlpha, aPos, aNorm, aUv, aCol)
+            }
         }
 
         // 9. Mission Waypoint Rings
@@ -807,6 +952,119 @@ class FlightRenderer(
         } else {
             draw(followMeVanMesh, modelMatrix, 0, 0.35f, 0.14f, 1f)
         }
+
+        // Real AW101 Merlin helicopter parked beside the terminal apron (helicopter.glb CC BY 4.0)
+        glbHelicopter?.let { heli ->
+            Matrix.setIdentityM(modelMatrix, 0)
+            Matrix.translateM(modelMatrix, 0, hw + 124f, 0.12f, 260f)
+            Matrix.rotateM(modelMatrix, 0, -58f, 0f, 1f, 0f)
+            for (sub in heli.subMeshes) {
+                draw(sub.mesh, modelMatrix, sub.glTextureId, 0.42f, 0.04f, 1f)
+            }
+        }
+
+        // Real eVTOL electric air taxi parked on the north apron pad (evtol.glb CC BY 4.0)
+        glbEvtol?.let { evtol ->
+            Matrix.setIdentityM(modelMatrix, 0)
+            Matrix.translateM(modelMatrix, 0, hw + 124f, 0.18f, -260f)
+            Matrix.rotateM(modelMatrix, 0, -110f, 0f, 1f, 0f)
+            for (sub in evtol.subMeshes) {
+                draw(sub.mesh, modelMatrix, sub.glTextureId, 0.56f, 0.06f, 1f)
+            }
+        }
+
+        // Real quadcopter drone orbiting slowly around the control tower (drone.glb CC BY 4.0)
+        glbDrone?.let { drone ->
+            val dAng = animClock * 0.42f
+            val dx = hw + 260f + cos(dAng) * 58f
+            val dz = -390f + sin(dAng) * 58f
+            val dy = 68f + sin(animClock * 1.4f) * 3.5f
+            Matrix.setIdentityM(modelMatrix, 0)
+            Matrix.translateM(modelMatrix, 0, dx, dy, dz)
+            Matrix.rotateM(modelMatrix, 0, -dAng * 57.2958f, 0f, 1f, 0f)
+            for (sub in drone.subMeshes) {
+                draw(sub.mesh, modelMatrix, sub.glTextureId, 0.45f, 0.08f, 1f)
+            }
+        }
+
+        // Real textured hot air balloon drifting over the airfield valley (balloon.glb Apache 2.0)
+        glbBalloon?.let { balloon ->
+            val bY = 92f + sin(animClock * 0.35f) * 8f
+            val bZ = sin(animClock * 0.04f) * 320f - 280f
+            Matrix.setIdentityM(modelMatrix, 0)
+            Matrix.translateM(modelMatrix, 0, -hw - 420f, bY, bZ)
+            Matrix.rotateM(modelMatrix, 0, animClock * 6f, 0f, 1f, 0f)
+            for (sub in balloon.subMeshes) {
+                draw(sub.mesh, modelMatrix, sub.glTextureId, 0.16f, 0.06f, 1f)
+            }
+        }
+
+        // Real observation/lookout tower on the west perimeter (wood_tower.glb Apache 2.0)
+        glbWoodTower?.let { tower ->
+            Matrix.setIdentityM(modelMatrix, 0)
+            Matrix.translateM(modelMatrix, 0, -hw - 195f, 0f, -hl * 0.18f)
+            for (sub in tower.subMeshes) {
+                draw(sub.mesh, modelMatrix, sub.glTextureId, 0.12f, 0.03f, 1f)
+            }
+        }
+    }
+
+    private fun stepPilotOnFoot(dt: Float) {
+        val sx = walkStickX
+        val sy = walkStickY
+        val mag = sqrt(sx * sx + sy * sy).coerceAtMost(1f)
+        if (mag > 0.08f) {
+            val camYaw = orbitYawDeg * 0.017453f
+            val fwdX = sin(camYaw)
+            val fwdZ = -cos(camYaw)
+            val rightX = cos(camYaw)
+            val rightZ = sin(camYaw)
+            // Joystick UP (negative sy) walks forward
+            val moveX = rightX * sx + fwdX * (-sy)
+            val moveZ = rightZ * sx + fwdZ * (-sy)
+            val mLen = sqrt(moveX * moveX + moveZ * moveZ).coerceAtLeast(1e-4f)
+            val nx = moveX / mLen
+            val nz = moveZ / mLen
+            val isRunning = walkSprinting || mag > 0.78f
+            val targetSpeed = if (isRunning) 8.4f * mag else 4.2f * mag
+            pilotSpeed += (targetSpeed - pilotSpeed) * (dt * 10f).coerceAtMost(1f)
+            pilotX += nx * pilotSpeed * dt
+            pilotZ += nz * pilotSpeed * dt
+            pilotY = FlightPhysicsEngine.getTerrainHeight(pilotX, pilotZ, physics.airport)
+
+            val desiredYaw = atan2(nx, -nz)
+            var diff = desiredYaw - pilotYawRad
+            while (diff > PI) diff -= (2f * PI.toFloat())
+            while (diff < -PI) diff += (2f * PI.toFloat())
+            pilotYawRad += diff * (dt * 11f).coerceAtMost(1f)
+
+            val clip = if (isRunning) "Run" else "Walk"
+            pilotHuman?.updateAnimation(dt, clip)
+        } else {
+            pilotSpeed *= (1f - dt * 10f).coerceAtLeast(0f)
+            pilotHuman?.updateAnimation(dt, "Idle")
+        }
+    }
+
+    private fun drawSkinnedHuman(
+        human: SkinnedGlbModel,
+        px: Float, py: Float, pz: Float,
+        yawRad: Float,
+        uMvp: Int, uModel: Int,
+        uUseTex: Int, uTex: Int,
+        uSpec: Int, uFresnel: Int,
+        uEmissive: Int, uAlpha: Int,
+        aPos: Int, aNorm: Int, aUv: Int, aCol: Int
+    ) {
+        Matrix.setIdentityM(modelMatrix, 0)
+        Matrix.translateM(modelMatrix, 0, px, py, pz)
+        Matrix.rotateM(modelMatrix, 0, -yawRad * 57.2958f, 0f, 1f, 0f)
+        Matrix.multiplyMM(mvpMatrix, 0, vpMatrix, 0, modelMatrix, 0)
+        GLES20.glUniformMatrix4fv(uMvp, 1, false, mvpMatrix, 0)
+        GLES20.glUniformMatrix4fv(uModel, 1, false, modelMatrix, 0)
+        GLES20.glUniform1f(uEmissive, 0.04f)
+        GLES20.glUniform1f(uAlpha, 1f)
+        human.draw(aPos, aNorm, aUv, aCol, uUseTex, uTex, uSpec, uFresnel)
     }
 
     private fun drawRain(camPos: FloatArray) {

@@ -245,7 +245,10 @@ data class FlightTelemetry(
     val lastTouchdownFpm: Int = 0,
     val alertMessage: String? = null,
     val runwaySurface: Boolean = true,
-    val lightningFlash: Float = 0f
+    val lightningFlash: Float = 0f,
+    val onFoot: Boolean = false,
+    val pilotDistToAircraftM: Float = 0f,
+    val canBoard: Boolean = false
 )
 
 data class FlightSummary(
@@ -378,6 +381,36 @@ object AviationCatalog {
             statSpeed = 0.62f,
             statRange = 0.46f,
             statPayload = 0.18f,
+            statHandling = 1.0f
+        ),
+        AircraftSpec(
+            id = "f15_eagle",
+            name = "F-15 Eagle Interceptor",
+            callsign = "EG-15",
+            category = AircraftCategory.TRAINER,
+            engineType = EngineType.JET_TWIN,
+            description = "Caza bimotor supersónico en modelo 3D real con empuje extremo, alta agilidad y cabina táctica.",
+            cruiseSpeedKts = 540f,
+            maxSpeedKts = 760f,
+            stallSpeedKts = 110f,
+            takeoffSpeedKts = 138f,
+            maxAltitudeFt = 55000f,
+            thrustToWeight = 0.78f,
+            wingAreaM2 = 56.5f,
+            massKg = 20240f,
+            fuelCapacityL = 13450f,
+            rangeNm = 2100,
+            capacityLabel = "1 piloto",
+            agility = 1.55f,
+            wingspanM = 13.05f,
+            lengthM = 19.43f,
+            requiredXp = 0,
+            primaryColorHex = 0xFF788496,
+            accentColorHex = 0xFF38D4FF,
+            liveryStripeHex = 0xFF0E1A2B,
+            statSpeed = 1.0f,
+            statRange = 0.72f,
+            statPayload = 0.30f,
             statHandling = 1.0f
         ),
         AircraftSpec(

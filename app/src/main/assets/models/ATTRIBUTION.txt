@@ -1,14 +1,29 @@
 Bundled 3D Models Attribution & Licenses
 =========================================
 
-1. a320.glb, a350.glb, a380.glb, b737.glb, b787.glb
+1. a320.glb, a350.glb, a380.glb, b737.glb, b787.glb, evtol.glb, drone.glb
    Source: https://github.com/amvlab/aircraft-models (no-logo variants)
    License: Creative Commons Attribution 4.0 International (CC BY 4.0)
    Copyright (c) 2026 amvlab
    License URL: https://creativecommons.org/licenses/by/4.0/
 
-2. cesium_air.glb, truck.glb
+2. cesium_air.glb, truck.glb, balloon.glb, wood_tower.glb
    Source: https://github.com/CesiumGS/cesium (Apps/SampleData/models)
    License: Apache License 2.0
    Copyright 2011-2026 CesiumJS Contributors
    License URL: https://www.apache.org/licenses/LICENSE-2.0
+
+3. f15.glb — "McDonnell Douglas F-15 Eagle" by PolyDucky
+   Source: https://github.com/srcejon/sdrangel-3d-models (https://skfb.ly/6QWGp)
+   License: Creative Commons Attribution 4.0 International (CC BY 4.0)
+   License URL: https://creativecommons.org/licenses/by/4.0/
+
+4. helicopter.glb — "Helicopter" (AW101) by Gigantic Burger
+   Source: https://github.com/srcejon/sdrangel-3d-models (https://skfb.ly/6XBwS)
+   License: Creative Commons Attribution 4.0 International (CC BY 4.0)
+   License URL: https://creativecommons.org/licenses/by/4.0/
+
+5. pilot_human.glb — Soldier animated character sample (Idle/Walk/Run)
+   Source: https://github.com/mrdoob/three.js (examples/models/gltf/Soldier.glb)
+   License: MIT License (three.js examples)
+   License URL: https://opensource.org/licenses/MIT

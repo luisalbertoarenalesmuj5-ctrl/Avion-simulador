@@ -38,16 +38,26 @@ data class BundledAssetSpec(
 
 /**
  * Registry of real external 3D .GLB models bundled inside app/src/main/assets/models/:
- * - a320.glb, a350.glb, a380.glb, b737.glb, b787.glb: amvlab/aircraft-models (CC BY 4.0)
- * - cesium_air.glb, truck.glb: CesiumGS/cesium SampleData (Apache 2.0)
+ * - a320.glb, a350.glb, a380.glb, b737.glb, b787.glb, evtol.glb, drone.glb: amvlab/aircraft-models (CC BY 4.0)
+ * - cesium_air.glb, truck.glb, balloon.glb, wood_tower.glb: CesiumGS/cesium SampleData (Apache 2.0)
+ * - f15.glb: PolyDucky via sdrangel-3d-models (CC BY 4.0)
+ * - helicopter.glb: Gigantic Burger via sdrangel-3d-models (CC BY 4.0)
+ * - pilot_human.glb: three.js / Mixamo Soldier animated character (MIT)
  */
 object Bundled3DAssets {
     val parkedAirlinerA320 = BundledAssetSpec("models/a320.glb", yawOffsetDeg = 90f, targetSpanMeters = 34f)
     val parkedAirlinerB787 = BundledAssetSpec("models/b787.glb", yawOffsetDeg = 90f, targetSpanMeters = 42f)
+    val parkedHelicopter = BundledAssetSpec("models/helicopter.glb", yawOffsetDeg = 180f, targetSpanMeters = 19.5f)
+    val parkedEvtol = BundledAssetSpec("models/evtol.glb", yawOffsetDeg = 90f, targetSpanMeters = 9.5f)
+    val patrolDrone = BundledAssetSpec("models/drone.glb", yawOffsetDeg = 0f, targetSpanMeters = 3.6f)
+    val hotAirBalloon = BundledAssetSpec("models/balloon.glb", yawOffsetDeg = 0f, targetSpanMeters = 24f)
+    val lookoutTower = BundledAssetSpec("models/wood_tower.glb", yawOffsetDeg = 0f, targetSpanMeters = 20f)
     val airportServiceTruck = BundledAssetSpec("models/truck.glb", yawOffsetDeg = 0f, targetSpanMeters = 6.2f)
+    const val PILOT_HUMAN_ASSET = "models/pilot_human.glb"
 
     fun aircraftAssetForId(aircraftId: String): BundledAssetSpec? = when (aircraftId) {
         "c172_skyhawk" -> BundledAssetSpec("models/cesium_air.glb", yawOffsetDeg = 180f, targetSpanMeters = 13.0f)
+        "f15_eagle" -> BundledAssetSpec("models/f15.glb", yawOffsetDeg = 180f, targetSpanMeters = 19.4f)
         "at76_regional" -> BundledAssetSpec("models/a320.glb", yawOffsetDeg = 90f, targetSpanMeters = 28.0f)
         "b738_commercial" -> BundledAssetSpec("models/b737.glb", yawOffsetDeg = 90f, targetSpanMeters = 35.8f)
         "g650_private" -> BundledAssetSpec("models/a350.glb", yawOffsetDeg = 90f, targetSpanMeters = 32.0f)
