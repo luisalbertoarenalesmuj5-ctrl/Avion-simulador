@@ -1,0 +1,17 @@
+<resources>
+    <string name="app_name">Avión 3D</string>
+    <string name="auth_title">AVIÓN SIMULATOR 3D</string>
+    <string name="auth_subtitle">Simulador profesional de aviación con física realista, 5 aeropuertos internacionales y progreso en la nube.</string>
+    <string name="auth_sign_in_google">Continuar con Google</string>
+    <string name="auth_signing_in">Conectando cabina…</string>
+    <string name="nav_hangar">Hangar</string>
+    <string name="nav_airports">Aeropuertos</string>
+    <string name="nav_modes">Misiones</string>
+    <string name="nav_logbook">Bitácora</string>
+    <string name="action_fly">DESPEGAR</string>
+    <string name="action_pause">Pausa</string>
+    <string name="action_resume">Reanudar</string>
+    <string name="action_restart">Reiniciar</string>
+    <string name="action_hangar">Volver al Hangar</string>
+    <string name="action_sign_out">Cerrar sesión</string>
+</resources>

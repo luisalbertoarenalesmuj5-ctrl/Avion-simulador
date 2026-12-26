@@ -1,0 +1,92 @@
+{
+  "entities": {
+    "PilotProfile": {
+      "title": "PilotProfile",
+      "description": "Cloud-saved career progress, unlocked aircraft, and preferred setup for an authenticated pilot.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "displayName": { "type": "string", "description": "Pilot callsign or display name." },
+        "totalFlightMinutes": { "type": "integer", "description": "Cumulative minutes flown." },
+        "totalLandings": { "type": "integer", "description": "Total completed landings." },
+        "perfectLandings": { "type": "integer", "description": "Landings with touchdown <= 150 fpm." },
+        "bestLandingFpm": { "type": "integer", "description": "Best vertical touchdown speed in fpm (9999 if none yet)." },
+        "missionsCompleted": { "type": "integer", "description": "Total flight missions completed." },
+        "distanceNm": { "type": "integer", "description": "Cumulative nautical miles flown." },
+        "xp": { "type": "integer", "description": "Pilot experience points." },
+        "selectedAircraftId": { "type": "string", "description": "Last selected aircraft identifier." },
+        "selectedAirportId": { "type": "string", "description": "Last selected airport identifier." },
+        "unlockedAircraftIds": { "type": "array", "description": "Bounded list of unlocked aircraft IDs (max 10)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Creation server timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Last update server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "totalFlightMinutes",
+        "totalLandings",
+        "perfectLandings",
+        "bestLandingFpm",
+        "missionsCompleted",
+        "distanceNm",
+        "xp",
+        "selectedAircraftId",
+        "selectedAirportId",
+        "unlockedAircraftIds",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FlightLogEntry": {
+      "title": "FlightLogEntry",
+      "description": "Recorded flight session or mission result inside a pilot's personal logbook.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "aircraftId": { "type": "string", "description": "Identifier of the aircraft flown." },
+        "airportId": { "type": "string", "description": "Identifier of the airport." },
+        "mode": {
+          "type": "string",
+          "enum": ["FREE_FLIGHT", "PILOT", "MISSIONS", "PASSENGERS", "CARGO", "LANDING_TRAINING"],
+          "description": "Game mode played."
+        },
+        "durationSec": { "type": "integer", "description": "Flight duration in seconds." },
+        "maxAltitudeFt": { "type": "integer", "description": "Maximum altitude reached in feet." },
+        "maxSpeedKts": { "type": "integer", "description": "Maximum airspeed reached in knots." },
+        "distanceNm": { "type": "integer", "description": "Distance covered in nautical miles." },
+        "landingFpm": { "type": "integer", "description": "Touchdown vertical speed in feet per minute." },
+        "grade": { "type": "string", "description": "Landing or mission grade label." },
+        "score": { "type": "integer", "description": "Total flight score earned." },
+        "weather": { "type": "string", "description": "Weather preset flown." },
+        "timeOfDay": { "type": "string", "description": "Time-of-day preset flown." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of the flight log." }
+      },
+      "required": [
+        "userId",
+        "aircraftId",
+        "airportId",
+        "mode",
+        "durationSec",
+        "maxAltitudeFt",
+        "maxSpeedKts",
+        "distanceNm",
+        "landingFpm",
+        "grade",
+        "score",
+        "weather",
+        "timeOfDay",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/PilotProfile" },
+      "description": "Pilot profile and career statistics owned by userId."
+    },
+    "/users/{userId}/flights/{flightId}": {
+      "schema": { "$ref": "#/entities/FlightLogEntry" },
+      "description": "Flight logbook entries owned by userId."
+    }
+  }
+}

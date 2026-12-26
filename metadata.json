@@ -1,0 +1,6 @@
+{
+  "name": "Avión 3D",
+  "description": "Simulador de aviación en 3D con aviones comerciales, privados, pequeños, de pasajeros y carga, aeropuertos internacionales, física de vuelo realista, clima dinámico, audio de motores y progreso en la nube.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
