@@ -1,0 +1,14 @@
+Bundled 3D Models Attribution & Licenses
+=========================================
+
+1. a320.glb, a350.glb, a380.glb, b737.glb, b787.glb
+   Source: https://github.com/amvlab/aircraft-models (no-logo variants)
+   License: Creative Commons Attribution 4.0 International (CC BY 4.0)
+   Copyright (c) 2026 amvlab
+   License URL: https://creativecommons.org/licenses/by/4.0/
+
+2. cesium_air.glb, truck.glb
+   Source: https://github.com/CesiumGS/cesium (Apps/SampleData/models)
+   License: Apache License 2.0
+   Copyright 2011-2026 CesiumJS Contributors
+   License URL: https://www.apache.org/licenses/LICENSE-2.0

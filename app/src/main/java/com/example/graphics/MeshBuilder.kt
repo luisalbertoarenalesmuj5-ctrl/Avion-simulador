@@ -504,8 +504,8 @@ object SceneMeshes {
 
     fun buildTerrainMesh(airport: AirportSpec): GlMesh {
         val mb = MeshBuilder()
-        val grid = 56
-        val extent = 9000f
+        val grid = 72
+        val extent = 9500f
         val step = (extent * 2f) / grid
         val (gr, gg, gb) = airport.groundColorRgb
         val (mr, mg, mbc) = airport.mountainColorRgb
@@ -527,15 +527,19 @@ object SceneMeshes {
 
                 val cr: Float; val cg: Float; val cb: Float
                 if (isWater) {
-                    cr = 0.08f; cg = 0.28f; cb = 0.46f
+                    val shore = ((x0 + 720f) / -280f).coerceIn(0f, 1f)
+                    cr = 0.05f + (1f - shore) * 0.08f
+                    cg = 0.22f + (1f - shore) * 0.16f
+                    cb = 0.42f + (1f - shore) * 0.16f
                 } else {
                     val mBlend = (avgH / airport.mountainHeight.coerceAtLeast(1f)).coerceIn(0f, 1f)
-                    cr = gr + (mr - gr) * mBlend
-                    cg = gg + (mg - gg) * mBlend
-                    cb = gb + (mbc - gb) * mBlend
+                    val ridgeVar = (sin(x0 * 0.0018f) * cos(z0 * 0.0015f)) * 0.035f
+                    cr = (gr + (mr - gr) * mBlend + ridgeVar).coerceIn(0f, 1f)
+                    cg = (gg + (mg - gg) * mBlend + ridgeVar).coerceIn(0f, 1f)
+                    cb = (gb + (mbc - gb) * mBlend + ridgeVar * 0.8f).coerceIn(0f, 1f)
                 }
-                val uv0x = x0 / 480f; val uv0z = z0 / 480f
-                val uv1x = x1 / 480f; val uv1z = z1 / 480f
+                val uv0x = x0 / 420f; val uv0z = z0 / 420f
+                val uv1x = x1 / 420f; val uv1z = z1 / 420f
                 mb.tri(x0, h00, z0, x0, h01, z1, x1, h11, z1, cr, cg, cb, 1f, uv0x, uv0z, uv0x, uv1z, uv1x, uv1z)
                 mb.tri(x0, h00, z0, x1, h11, z1, x1, h10, z0, cr, cg, cb, 1f, uv0x, uv0z, uv1x, uv1z, uv1x, uv0z)
             }
@@ -624,13 +628,7 @@ object SceneMeshes {
             }
         }
 
-        // Two Static Parked Airliners at neighboring jetbridges
-        for (pz in listOf(-190f, 190f)) {
-            val px = hw + 204f
-            solid.taperedCylinderZ(px, 3.2f, pz - 11f, pz + 11f, 1.4f, 1.45f, 1.35f, 1.4f, 10, 0.92f, 0.95f, 0.98f)
-            solid.box(px, 2.8f, pz, 24f, 0.45f, 4.2f, 0.88f, 0.91f, 0.95f)
-            solid.box(px, 5.4f, pz + 9.2f, 0.45f, 4.2f, 2.8f, 0.10f, 0.48f, 0.84f)
-        }
+        // Note: Real textured 3D parked airliners (A320.glb and B787.glb) are rendered at these gates in FlightRenderer.
 
         // Distant City Skyline (if enabled for this airport)
         if (airport.skylineEnabled) {
@@ -678,17 +676,62 @@ object SceneMeshes {
     fun buildCloudCluster(): GlMesh {
         val mb = MeshBuilder()
         val rng = Random(2026)
-        for (i in 0 until 7) {
-            val ox = (rng.nextFloat() - 0.5f) * 260f
-            val oy = (rng.nextFloat() - 0.5f) * 42f
-            val oz = (rng.nextFloat() - 0.5f) * 190f
-            val sx = 95f + rng.nextFloat() * 140f
-            val sy = 26f + rng.nextFloat() * 34f
-            val sz = 85f + rng.nextFloat() * 120f
-            mb.box(ox, oy, oz, sx, sy, sz, 0.96f, 0.97f, 0.99f, 0.78f)
+        // Sculpted smooth cumulus puffs with bright sunlit tops and cool shadowed undersides
+        for (p in 0 until 8) {
+            val ox = (rng.nextFloat() - 0.5f) * 280f
+            val oy = (rng.nextFloat() - 0.45f) * 44f
+            val oz = (rng.nextFloat() - 0.5f) * 200f
+            val rx = 68f + rng.nextFloat() * 72f
+            val ry = 24f + rng.nextFloat() * 28f
+            val rz = 62f + rng.nextFloat() * 68f
+            addSmoothCloudPuff(mb, ox, oy, oz, rx, ry, rz, rings = 6, segs = 12)
         }
         return mb.build()
     }
+
+    private fun addSmoothCloudPuff(
+        mb: MeshBuilder,
+        cx: Float, cy: Float, cz: Float,
+        rx: Float, ry: Float, rz: Float,
+        rings: Int, segs: Int
+    ) {
+        for (i in 0 until rings) {
+            val lat0 = (PI * (-0.5 + i.toDouble() / rings)).toFloat()
+            val lat1 = (PI * (-0.5 + (i + 1).toDouble() / rings)).toFloat()
+            val y0 = sin(lat0); val r0 = cos(lat0)
+            val y1 = sin(lat1); val r1 = cos(lat1)
+
+            // Soft cumulus vertical color ramp: warm white crest, cool blue-gray base
+            val t0 = (y0 * 0.5f + 0.5f).coerceIn(0f, 1f)
+            val t1 = (y1 * 0.5f + 0.5f).coerceIn(0f, 1f)
+            val c0r = 0.72f + 0.27f * t0; val c0g = 0.78f + 0.21f * t0; val c0b = 0.88f + 0.12f * t0
+            val c1r = 0.72f + 0.27f * t1; val c1g = 0.78f + 0.21f * t1; val c1b = 0.88f + 0.12f * t1
+
+            for (j in 0 until segs) {
+                val lon0 = (2.0 * PI * j / segs).toFloat()
+                val lon1 = (2.0 * PI * (j + 1) / segs).toFloat()
+                val cos0 = cos(lon0); val sin0 = sin(lon0)
+                val cos1 = cos(lon1); val sin1 = sin(lon1)
+
+                val x00 = cx + r0 * cos0 * rx; val z00 = cz + r0 * sin0 * rz; val py00 = cy + y0 * ry
+                val x10 = cx + r0 * cos1 * rx; val z10 = cz + r0 * sin1 * rz
+                val x11 = cx + r1 * cos1 * rx; val z11 = cz + r1 * sin1 * rz; val py11 = cy + y1 * ry
+                val x01 = cx + r1 * cos0 * rx; val z01 = cz + r1 * sin0 * rz
+
+                mb.vertex(x00, py00, z00, r0 * cos0, y0, r0 * sin0, 0f, 0f, c0r, c0g, c0b, 0.76f)
+                mb.vertex(x01, py11, z01, r1 * cos0, y1, r1 * sin0, 0f, 1f, c1r, c1g, c1b, 0.76f)
+                mb.vertex(x11, py11, z11, r1 * cos1, y1, r1 * sin1, 1f, 1f, c1r, c1g, c1b, 0.76f)
+
+                mb.vertex(x00, py00, z00, r0 * cos0, y0, r0 * sin0, 0f, 0f, c0r, c0g, c0b, 0.76f)
+                mb.vertex(x11, py11, z11, r1 * cos1, y1, r1 * sin1, 1f, 1f, c1r, c1g, c1b, 0.76f)
+                mb.vertex(x10, py00, z10, r0 * cos1, y0, r0 * sin1, 1f, 0f, c0r, c0g, c0b, 0.76f)
+            }
+        }
+    }
+
+    fun buildShadowQuad(): GlMesh = MeshBuilder().apply {
+        quad(-0.5f, 0f, 0.5f, 0.5f, 0f, 0.5f, 0.5f, 0f, -0.5f, -0.5f, 0f, -0.5f, 1f, 1f, 1f, 1f)
+    }.build()
 
     fun buildWaypointRing(): GlMesh {
         val mb = MeshBuilder()

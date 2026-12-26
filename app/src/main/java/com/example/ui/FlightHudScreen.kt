@@ -63,6 +63,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.audio.FlightAudioEngine
@@ -111,9 +112,11 @@ fun FlightHudScreen(
     var unlockedAircraftBanner by remember { mutableStateOf<String?>(null) }
     var savingState by remember { mutableStateOf(false) }
 
+    val context = LocalContext.current.applicationContext
     val audioEngine = remember(config.sessionId) { FlightAudioEngine() }
     val renderer = remember(config.sessionId) {
         FlightRenderer(
+            context = context,
             initialAircraft = config.aircraft,
             initialAirport = config.airport,
             initialMode = config.mode,
@@ -128,8 +131,7 @@ fun FlightHudScreen(
                     unlockedAircraftBanner = unlocked
                     savingState = false
                 }
-            },
-            customAircraftMesh = config.customModel?.mesh
+            }
         )
     }
 

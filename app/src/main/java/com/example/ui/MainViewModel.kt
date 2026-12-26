@@ -1,7 +1,5 @@
 package com.example.ui
 
-import android.content.Context
-import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.AircraftSpec
@@ -14,11 +12,8 @@ import com.example.data.PilotProfile
 import com.example.data.PilotRepository
 import com.example.data.TimeOfDay
 import com.example.data.WeatherPreset
-import com.example.graphics.LoadedModelResult
-import com.example.graphics.ModelLoader
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -27,7 +22,6 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 sealed interface UiState<out T> {
     data object Loading : UiState<Nothing>
@@ -39,7 +33,6 @@ enum class HubTab(val labelEs: String) {
     HANGAR("Hangar"),
     AIRPORTS("Aeropuertos"),
     MODES("Misiones"),
-    MODELS("Modelos"),
     LOGBOOK("Bitácora")
 }
 
@@ -49,7 +42,6 @@ data class FlightSessionConfig(
     val mode: GameMode,
     val weather: WeatherPreset,
     val timeOfDay: TimeOfDay,
-    val customModel: LoadedModelResult? = null,
     val sessionId: Long = System.currentTimeMillis()
 )
 
@@ -115,12 +107,6 @@ class MainViewModel(
     private val _statusBanner = MutableStateFlow<String?>(null)
     val statusBanner: StateFlow<String?> = _statusBanner.asStateFlow()
 
-    private val _customModel = MutableStateFlow<LoadedModelResult?>(null)
-    val customModel: StateFlow<LoadedModelResult?> = _customModel.asStateFlow()
-
-    private val _isImportingModel = MutableStateFlow(false)
-    val isImportingModel: StateFlow<Boolean> = _isImportingModel.asStateFlow()
-
     private var appliedInitialSelection = false
 
     init {
@@ -174,30 +160,6 @@ class MainViewModel(
         _statusBanner.value = null
     }
 
-    fun importCustomModel(context: Context, uri: Uri, displayName: String) {
-        if (_isImportingModel.value) return
-        val appContext = context.applicationContext
-        _isImportingModel.value = true
-        viewModelScope.launch {
-            val result = withContext(Dispatchers.IO) {
-                val targetSize = AviationCatalog.aircraftById(_selectedAircraftId.value).wingspanM.coerceIn(14f, 42f)
-                ModelLoader.loadFromUri(appContext, uri, displayName, targetSizeMeters = targetSize)
-            }
-            _isImportingModel.value = false
-            result.onSuccess { loaded ->
-                _customModel.value = loaded
-                _statusBanner.value = "Modelo 3D cargado: ${loaded.displayName} (${loaded.triangleCount} triángulos)."
-            }.onFailure { err ->
-                _statusBanner.value = err.message ?: "No se pudo importar el modelo 3D (.OBJ o .GLB)."
-            }
-        }
-    }
-
-    fun clearCustomModel() {
-        _customModel.value = null
-        _statusBanner.value = "Se restauró el modelo 3D integrado de la flota."
-    }
-
     fun launchFlight(overrideMode: GameMode? = null) {
         val modeToUse = overrideMode ?: _selectedMode.value
         _selectedMode.value = modeToUse
@@ -209,7 +171,6 @@ class MainViewModel(
             mode = modeToUse,
             weather = _selectedWeather.value,
             timeOfDay = _selectedTimeOfDay.value,
-            customModel = _customModel.value,
             sessionId = System.currentTimeMillis()
         )
     }
